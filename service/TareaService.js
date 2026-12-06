@@ -1,55 +1,116 @@
-import { Router } from "express"; 
+import { Router } from "express";
 
-//a ese router l vamos a agregar todas las rutas de la app
-const tareasRouter = Router(); // Router router = new Router(); 
-//  //en java se hace asi, pero en js se hace asi
+const tareasRouter = Router();
+
 const tareas = [
-    {id: 1,
-    titulo: "Tarea 1",    
-    completada: false},
-]; //arreglo vacio para guardar las tareas, y se va a usar en el servicio de tareas
-//RECIBE LOS PARAMETROS DE LA RUTA DE SERVICIO QUE VAMOOS A OCUPAR, EN ESTE CSO LA BASE Y EL CALLBACK UNA UCNION FLECHA QUE RECIBE EL REQUEST Y EL RESPONSE, Y EN ESE CALLBACK VAMOS A ENVIAR UN MENSAJE DE RESPUESTA
+    {
+        id: 1,
+        titulo: "Tarea 1",
+        completada: false
+    }
+];
+
+// Variable para controlar el ID autoincremental y evitar duplicados si se eliminan tareas
+let ultimoId = 1;
+
+// 1. Consultar todas las tareas (GET /tareas)
 tareasRouter.get("/", (req, res) => {
-    res.status(200).json(tareas); //RES ES DE RESPONSE, Y CON EL METODO SEND LE ESTAMOS ENVIANDO UN MENSAJE DE RESPUESTA AL CLIENTE QUE HIZO LA PETICION
-})
+    res.status(200).json(tareas);
+});
 
+// 2. Consultar una tarea por ID (GET /tareas/:id)
+tareasRouter.get("/:id", (req, res) => {
+    const id = parseInt(req.params.id);
+
+    // Validar que el ID sea un número válido
+    if (isNaN(id)) {
+        return res.status(400).json({ mensaje: "El ID debe ser un número válido" });
+    }
+
+    const tarea = tareas.find(t => t.id === id);
+
+    if (!tarea) {
+        return res.status(404).json({ mensaje: "La tarea no existe" });
+    }
+
+    res.status(200).json(tarea);
+});
+
+// 3. Registrar una nueva tarea (POST /tareas)
+tareasRouter.post("/", (req, res) => {
+    const { titulo } = req.body;
+
+    // Validaciones del título
+    if (!titulo || typeof titulo !== "string" || titulo.trim() === "") {
+        return res.status(400).json({ 
+            mensaje: "El título es obligatorio y debe ser un texto válido" 
+        });
+    }
+
+    // Generar nuevo ID único
+    ultimoId++;
+
+    const nuevaTarea = {
+        id: ultimoId,
+        titulo: titulo.trim(),
+        completada: false // Valor por default solicitado
+    };
+
+    tareas.push(nuevaTarea);
+
+    res.status(201).json(nuevaTarea);
+});
+
+// 4. Actualizar una tarea (PATCH /tareas/:id)
 tareasRouter.patch("/:id", (req, res) => {
-    const id = req.params.id;
-    const {titulo, completada} = req.body;
+    const id = parseInt(req.params.id);
+    const { titulo, completada } = req.body;
 
-    console.log("informacion de los params : ", id);
-    console.log("informacion del body : ", {titulo, completada});
+    if (isNaN(id)) {
+        return res.status(400).json({ mensaje: "El ID debe ser un número válido" });
+    }
 
+    if (titulo === undefined || completada === undefined || typeof titulo !== "string" || titulo.trim() === "") {
+        return res.status(400).json({ mensaje: "El título (texto) y el estado de completada son obligatorios" });
+    }
 
-// validciones 
-if (id === undefined) {
-    return res.status(400).send("El id es obligatorio");
-}
-if (titulo === undefined || completada === undefined || titulo === "" || completada === "" || titulo === null || completada === null) {
-    return res.status(400).send("El titulo y el estado de completada son obligatorios");
-}
-if (typeof completada !== "boolean") {
-    return res.status(400).send("El estado de completada debe ser un valor booleano");
-}
+    if (typeof completada !== "boolean") {
+        return res.status(400).json({ mensaje: "El estado de completada debe ser un valor booleano (true/false)" });
+    }
 
-//buscar la tarea y validar su existencia
-const tarea = tareas.find(tarea => tarea.id === parseInt(id));
-if (!tarea) {
-    return res.status(404).send("La tarea no existe");
-}
-//actualizar la tarea
-tarea.titulo = titulo;
-tarea.completada = completada;
+    const tarea = tareas.find(t => t.id === id);
+    if (!tarea) {
+        return res.status(404).json({ mensaje: "La tarea no existe" });
+    }
 
-    res.status(200).json(tarea); //enviar la tarea actualizada como respuesta
+    tarea.titulo = titulo.trim();
+    tarea.completada = completada;
 
+    res.status(200).json(tarea);
+});
 
-})
+// 5. Eliminar una tarea (DELETE /tareas/:id)
+tareasRouter.delete("/:id", (req, res) => {
+    const id = parseInt(req.params.id);
 
-export default tareasRouter; //es para exportar la constante del router y poder usarlo en otro archivo, en este caso en app.js
+    if (isNaN(id)) {
+        return res.status(400).json({ mensaje: "El ID debe ser un número válido" });
+    }
 
+    // Buscar el índice de la tarea en el arreglo
+    const indice = tareas.findIndex(t => t.id === id);
 
+    if (indice === -1) {
+        return res.status(404).json({ mensaje: "La tarea no existe" });
+    }
 
+    // Eliminar la tarea del arreglo
+    const tareaEliminada = tareas.splice(indice, 1);
 
+    res.status(200).json({
+        mensaje: "Tarea eliminada correctamente",
+        tarea: tareaEliminada[0]
+    });
+});
 
-
+export default tareasRouter;
